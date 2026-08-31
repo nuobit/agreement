@@ -163,3 +163,28 @@ class TestAgreement(TransactionCase):
             self.test_agreement, self.env[action["res_model"]].search(action["domain"])
         )
         self.assertEqual(1, self.test_agreement.partner_id.agreements_count)
+
+    def test_copy_sets_temp_agreement_id_on_clauses(self):
+        section = self.env["agreement.section"].create(
+            {
+                "name": "Section for Copy",
+                "agreement_id": self.test_agreement.id,
+            }
+        )
+        self.env["agreement.clause"].create(
+            {
+                "name": "Clause with temp agreement",
+                "agreement_id": self.test_agreement.id,
+                "section_id": section.id,
+            }
+        )
+
+        copied_agreement = self.test_agreement.copy()
+
+        self.assertTrue(copied_agreement.clauses_ids)
+        self.assertTrue(
+            all(
+                clause.temp_agreement_id.id == copied_agreement.id
+                for clause in copied_agreement.clauses_ids
+            )
+        )
