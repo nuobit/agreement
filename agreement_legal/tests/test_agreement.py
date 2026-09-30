@@ -188,3 +188,7 @@ class TestAgreement(TransactionCase):
                 for clause in copied_agreement.clauses_ids
             )
         )
+
+    def test_agreement_stage_default_stage_type(self):
+        stage = self.env["agreement.stage"].create({"name": "Test Stage"})
+        self.assertEqual(stage.stage_type, "agreement")
