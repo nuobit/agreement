@@ -1,3 +1,4 @@
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html)
 
 from datetime import timedelta
@@ -163,3 +164,44 @@ class TestAgreement(TransactionCase):
             self.test_agreement, self.env[action["res_model"]].search(action["domain"])
         )
         self.assertEqual(1, self.test_agreement.partner_id.agreements_count)
+
+    def test_copy_sets_temp_agreement_id_on_clauses(self):
+        section = self.env["agreement.section"].create(
+            {
+                "name": "Section for Copy",
+                "agreement_id": self.test_agreement.id,
+            }
+        )
+        self.env["agreement.clause"].create(
+            {
+                "name": "Clause with temp agreement",
+                "agreement_id": self.test_agreement.id,
+                "section_id": section.id,
+            }
+        )
+
+        copied_agreement = self.test_agreement.copy()
+
+        self.assertTrue(copied_agreement.clauses_ids)
+        self.assertTrue(
+            all(
+                clause.temp_agreement_id.id == copied_agreement.id
+                for clause in copied_agreement.clauses_ids
+            )
+        )
+
+    def test_copy_clause_without_section(self):
+        self.env["agreement.clause"].create(
+            {
+                "name": "Clause without section",
+                "agreement_id": self.test_agreement.id,
+            }
+        )
+        copied_agreement = self.test_agreement.copy()
+        self.assertEqual(copied_agreement.clauses_ids.name, "Clause without section")
+        self.assertFalse(copied_agreement.clauses_ids.section_id)
+        self.assertEqual(self.test_agreement.clauses_ids.name, "Clause without section")
+
+    def test_agreement_stage_default_stage_type(self):
+        stage = self.env["agreement.stage"].create({"name": "Test Stage"})
+        self.assertEqual(stage.stage_type, "agreement")

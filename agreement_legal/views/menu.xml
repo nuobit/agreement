@@ -1,11 +1,20 @@
 <odoo>
-    <!-- Remove top menu from agreement module -->
-    <!-- <delete model="ir.ui.menu" id="agreement.agreement_menu" /> -->
+    <!-- Hide the menu of agreement, in its own place; uninstall_hook shows it again -->
+    <record id="agreement.agreement_menu" model="ir.ui.menu">
+        <field name="parent_id" ref="agreement.agreement_menu_root" />
+        <field name="sequence">0</field>
+        <field
+            name="action"
+            eval="'ir.actions.act_window,%d' % ref('agreement.agreement_action')"
+        />
+        <field name="web_icon" eval="False" />
+        <field name="active" eval="False" />
+    </record>
 
     <!-- Top menu item -->
     <menuitem
         name="Agreements"
-        id="agreement.agreement_menu"
+        id="agreement_legal_menu_root"
         web_icon="agreement_legal,static/description/icon.png"
         sequence="80"
         action="agreement_legal.agreement_dashboard_agreement"
@@ -14,7 +23,7 @@
     <menuitem
         name="Dashboard"
         id="agreement_dashboard"
-        parent="agreement.agreement_menu"
+        parent="agreement_legal_menu_root"
         sequence="10"
     />
     <menuitem
@@ -29,7 +38,7 @@
     <menuitem
         name="Operations"
         id="agreement_operations"
-        parent="agreement.agreement_menu"
+        parent="agreement_legal_menu_root"
         sequence="20"
     />
     <menuitem
@@ -44,7 +53,7 @@
     <menuitem
         name="Master Data"
         id="agreement_masterdata"
-        parent="agreement.agreement_menu"
+        parent="agreement_legal_menu_root"
         sequence="30"
     />
     <menuitem
@@ -94,7 +103,7 @@
         name="Reporting"
         id="agreement_reporting"
         sequence="40"
-        parent="agreement.agreement_menu"
+        parent="agreement_legal_menu_root"
         groups="agreement_legal.group_agreement_manager"
     />
 
@@ -111,7 +120,7 @@
         name="Configuration"
         id="agreement_configuration"
         sequence="50"
-        parent="agreement.agreement_menu"
+        parent="agreement_legal_menu_root"
         groups="agreement_legal.group_agreement_manager"
     />
     <menuitem
