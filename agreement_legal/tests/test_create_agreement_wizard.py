@@ -1,3 +1,4 @@
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html)
 
 from odoo.tests.common import TransactionCase
@@ -72,3 +73,13 @@ class TestCreateAgreementWizard(TransactionCase):
         self.assertEqual(agreement.clauses_ids.name, template.clauses_ids.name)
         self.assertEqual(agreement.clauses_ids.section_id, agreement.sections_ids)
         self.assertEqual(agreement.appendix_ids.name, template.appendix_ids.name)
+
+    def test_create_agreement_lang(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        self.agreement_template.lang = "nl_NL"
+        wizard = self.env["create.agreement.wizard"].create(
+            {"template_id": self.agreement_template.id, "name": "Test Agreement"}
+        )
+        res = wizard.create_agreement()
+        agreement = self.env[res["res_model"]].browse(res["res_id"])
+        self.assertEqual(agreement.lang, "nl_NL")

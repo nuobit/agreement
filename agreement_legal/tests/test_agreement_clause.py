@@ -1,3 +1,4 @@
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html)
 
 from datetime import timedelta
@@ -64,3 +65,15 @@ class TestAgreementClauses(TransactionCase):
         clause_01 = self.test_clause
         clause_01.content = "{{object.name}}"
         self.assertEqual(clause_01.dynamic_content, "<p>TestClause</p>")
+
+    # The placeholders follow the language of the agreement, not the customer's
+    def test_compute_dynamic_content_lang(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        self.env["res.lang"]._activate_lang("fi_FI")
+        country = self.env.ref("base.be")
+        country.with_context(lang="nl_NL").name = "België"
+        country.with_context(lang="fi_FI").name = "Belgia"
+        self.test_customer.write({"country_id": country.id, "lang": "fi_FI"})
+        self.test_agreement.lang = "nl_NL"
+        self.test_clause.content = "{{object.agreement_id.partner_id.country_id.name}}"
+        self.assertEqual(self.test_clause.dynamic_content, "<p>België</p>")

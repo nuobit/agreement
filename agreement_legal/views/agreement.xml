@@ -79,6 +79,10 @@
                                 name="template_id"
                                 attrs="{'invisible': [('is_template', '=', True)]}"
                             />
+                            <field
+                                name="lang"
+                                attrs="{'required': [('readonly', '=', False)]}"
+                            />
                         </group>
                         <group>
                             <field

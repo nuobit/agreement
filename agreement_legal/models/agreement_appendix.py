@@ -1,4 +1,5 @@
 # Copyright (C) 2018 - TODAY, Pavlov Media
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 from odoo import api, fields, models
@@ -79,11 +80,7 @@ class AgreementAppendix(models.Model):
     def _compute_dynamic_content(self):
         MailTemplates = self.env["mail.template"]
         for appendix in self:
-            lang = (
-                appendix.agreement_id
-                and appendix.agreement_id.partner_id.lang
-                or "en_US"
-            )
+            lang = appendix.agreement_id._get_placeholder_lang()
             content = MailTemplates.with_context(lang=lang)._render_template(
                 appendix.content, "agreement.appendix", [appendix.id]
             )[appendix.id]

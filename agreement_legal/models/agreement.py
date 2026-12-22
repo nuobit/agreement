@@ -1,13 +1,14 @@
 # Copyright (C) 2018 - TODAY, Pavlov Media
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-import ast
 import json as simplejson
 from datetime import timedelta
 
 from lxml import etree
 
 from odoo import _, api, fields, models
+from odoo.osv import expression
 
 
 class Agreement(models.Model):
@@ -262,6 +263,22 @@ class Agreement(models.Model):
         "agreement", string="Template", domain=[("is_template", "=", True)]
     )
     readonly = fields.Boolean(related="stage_id.readonly")
+
+    # With several languages installed, any default would be wrong for some agreement
+    @api.model
+    def _get_default_lang(self):
+        languages = self.env["res.lang"].get_installed()
+        return languages[0][0] if len(languages) == 1 else False
+
+    lang = fields.Selection(
+        selection=lambda self: self.env["res.lang"].get_installed(),
+        string="Language",
+        default=lambda self: self._get_default_lang(),
+        tracking=True,
+        help="Language in which the headings of the agreement are printed, and the "
+        "data that its placeholders bring. The text of the agreement is not "
+        "translated.",
+    )
     to_review_date = fields.Date(
         compute="_compute_to_review_date",
         store=True,
@@ -298,11 +315,15 @@ class Agreement(models.Model):
                     note=_("Your activity is going to end soon"),
                 )
 
+    # Language of the data brought by the placeholders, English without an agreement
+    def _get_placeholder_lang(self):
+        return self.lang or self.partner_id.lang or "en_US"
+
     # compute the dynamic content for jinja expression
     def _compute_dynamic_description(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             description = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.description, "agreement", [agreement.id]
             )[agreement.id]
@@ -311,7 +332,7 @@ class Agreement(models.Model):
     def _compute_dynamic_parties(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             parties = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.parties, "agreement", [agreement.id]
             )[agreement.id]
@@ -320,7 +341,7 @@ class Agreement(models.Model):
     def _compute_dynamic_special_terms(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             special_terms = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.special_terms, "agreement", [agreement.id]
             )[agreement.id]
@@ -477,31 +498,12 @@ class Agreement(models.Model):
                     or node.attrib.get("name") in self._exclude_readonly_field()
                 ):
                     continue
-                attrs = ast.literal_eval(node.attrib.get("attrs", "{}"))
-                if attrs:
-                    if attrs.get("readonly"):
-                        attrs["readonly"] = ["|", ("readonly", "=", True)] + attrs[
-                            "readonly"
-                        ]
-                    else:
-                        attrs["readonly"] = [("readonly", "=", True)]
-                else:
-                    attrs["readonly"] = [("readonly", "=", True)]
-                node.set("attrs", simplejson.dumps(attrs))
-                modifiers = ast.literal_eval(
-                    node.attrib.get("modifiers", "{}")
-                    .replace("true", "True")
-                    .replace("false", "False")
-                )
-                readonly = modifiers.get("readonly")
-                invisible = modifiers.get("invisible")
-                required = modifiers.get("required")
-                if isinstance(readonly, bool) and readonly:
-                    attrs["readonly"] = readonly
-                if isinstance(invisible, bool) and invisible:
-                    attrs["invisible"] = invisible
-                if isinstance(required, bool) and required:
-                    attrs["required"] = required
-                node.set("modifiers", simplejson.dumps(attrs))
+                modifiers = simplejson.loads(node.attrib.get("modifiers", "{}"))
+                if modifiers.get("readonly") is not True:
+                    domains = [[("readonly", "=", True)]]
+                    if modifiers.get("readonly"):
+                        domains.append(modifiers["readonly"])
+                    modifiers["readonly"] = expression.OR(domains)
+                node.set("modifiers", simplejson.dumps(modifiers))
             res["arch"] = etree.tostring(doc)
         return res

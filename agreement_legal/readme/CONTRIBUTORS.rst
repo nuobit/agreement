@@ -7,3 +7,6 @@
 * Tharathip Chaweewongphan <tharathipc@ecosoft.co.th>
 * `APSL-Nagarro <https://apsl.tech>`_:
     * Antoni Marroig <amarroig@apsl.net>
+* `NuoBiT Solutions SL <https://www.nuobit.com>`__:
+
+  * Eric Antones <eantones@nuobit.com>
