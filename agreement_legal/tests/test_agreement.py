@@ -1,3 +1,4 @@
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html)
 
 from datetime import timedelta
@@ -188,6 +189,18 @@ class TestAgreement(TransactionCase):
                 for clause in copied_agreement.clauses_ids
             )
         )
+
+    def test_copy_clause_without_section(self):
+        self.env["agreement.clause"].create(
+            {
+                "name": "Clause without section",
+                "agreement_id": self.test_agreement.id,
+            }
+        )
+        copied_agreement = self.test_agreement.copy()
+        self.assertEqual(copied_agreement.clauses_ids.name, "Clause without section")
+        self.assertFalse(copied_agreement.clauses_ids.section_id)
+        self.assertEqual(self.test_agreement.clauses_ids.name, "Clause without section")
 
     def test_agreement_stage_default_stage_type(self):
         stage = self.env["agreement.stage"].create({"name": "Test Stage"})
