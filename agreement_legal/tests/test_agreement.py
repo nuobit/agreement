@@ -96,6 +96,52 @@ class TestAgreement(TransactionCase):
         agreement_01.special_terms = "{{object.name}}"
         self.assertEqual(agreement_01.dynamic_special_terms, "TestAgreement")
 
+    # The placeholders follow the language of the agreement, not the customer's
+    def test_compute_dynamic_lang(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        self.env["res.lang"]._activate_lang("fi_FI")
+        country = self.env.ref("base.be")
+        country.with_context(lang="nl_NL").name = "België"
+        country.with_context(lang="fi_FI").name = "Belgia"
+        self.test_customer.write({"country_id": country.id, "lang": "fi_FI"})
+        placeholder = "{{object.partner_id.country_id.name}}"
+        agreement_01 = self.test_agreement
+        agreement_01.write(
+            {
+                "description": placeholder,
+                "parties": placeholder,
+                "special_terms": placeholder,
+                "lang": "nl_NL",
+            }
+        )
+        self.assertEqual(agreement_01.dynamic_description, "België")
+        self.assertEqual(agreement_01.dynamic_parties, "<p>België</p>")
+        self.assertEqual(agreement_01.dynamic_special_terms, "België")
+        agreement_01.lang = False
+        agreement_01.invalidate_recordset()
+        self.assertEqual(agreement_01.dynamic_description, "Belgia")
+        self.assertEqual(agreement_01.dynamic_parties, "<p>Belgia</p>")
+        self.assertEqual(agreement_01.dynamic_special_terms, "Belgia")
+
+    def test_lang_default_one_language(self):
+        partners = self.env["res.partner"].search([("lang", "!=", "en_US")])
+        partners.lang = "en_US"
+        self.env["res.lang"].search([("code", "!=", "en_US")]).active = False
+        self.assertEqual(self.env["agreement"].new().lang, "en_US")
+
+    def test_lang_default_several_languages(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        self.assertFalse(self.env["agreement"].new().lang)
+
+    def test_lang_copy(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        agreement_01 = self.test_agreement
+        agreement_01.lang = "nl_NL"
+        self.assertEqual(agreement_01.copy().lang, "nl_NL")
+        agreement_01.create_new_version()
+        self.assertEqual(agreement_01.lang, "nl_NL")
+        self.assertEqual(agreement_01.previous_version_agreements_ids.lang, "nl_NL")
+
     # TEST 02: Check Read Stages
     def test_read_group_stage_ids(self):
         agreement_01 = self.test_agreement
@@ -168,6 +214,43 @@ class TestAgreement(TransactionCase):
         agreement = agreement_form.save()
         self.assertTrue(agreement.is_template)
         self.assertFalse(agreement.start_date)
+
+    def test_form_requires_lang(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        agreement_form = self._new_agreement_form()
+        agreement_form.start_date = fields.Date.today()
+        agreement_form.end_date = fields.Date.today() + timedelta(days=365)
+        with self.assertRaisesRegex(AssertionError, "lang is a required field"):
+            agreement_form.save()
+        agreement_form.lang = "nl_NL"
+        self.assertEqual(agreement_form.save().lang, "nl_NL")
+
+    def test_form_requires_lang_template(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        agreement_form = self._new_agreement_form(default_is_template=True)
+        with self.assertRaisesRegex(AssertionError, "lang is a required field"):
+            agreement_form.save()
+
+    # Nobody can choose the language while the stage is read-only
+    def test_form_readonly_stage_without_lang(self):
+        self.env["res.lang"]._activate_lang("nl_NL")
+        stages = self.env["agreement.stage"].create(
+            [
+                {"name": "Closed", "stage_type": "agreement", "readonly": True},
+                {"name": "Filed", "stage_type": "agreement", "readonly": True},
+            ]
+        )
+        self.test_agreement.write(
+            {
+                "agreement_type_id": self.agreement_type.id,
+                "stage_id": stages[0].id,
+                "lang": False,
+            }
+        )
+        agreement_form = Form(self.test_agreement)
+        agreement_form.stage_id = stages[1]
+        agreement_form.save()
+        self.assertEqual(self.test_agreement.stage_id, stages[1])
 
     def test_action_create_new_version(self):
         self.test_agreement.create_new_version()

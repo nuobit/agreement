@@ -1,4 +1,5 @@
 # Copyright (C) 2018 - TODAY, Pavlov Media
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
 from odoo import api, fields, models
@@ -77,9 +78,7 @@ class AgreementRecital(models.Model):
     def _compute_dynamic_content(self):
         MailTemplates = self.env["mail.template"]
         for recital in self:
-            lang = (
-                recital.agreement_id and recital.agreement_id.partner_id.lang or "en_US"
-            )
+            lang = recital.agreement_id._get_placeholder_lang()
             content = MailTemplates.with_context(lang=lang)._render_template(
                 recital.content, "agreement.recital", [recital.id]
             )[recital.id]

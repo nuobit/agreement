@@ -10,7 +10,20 @@ class TestAgreementReport(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.test_customer = cls.env["res.partner"].create({"name": "TestCustomer"})
+        cls.env["res.lang"]._activate_lang("nl_NL")
+        cls.env["res.lang"]._activate_lang("fi_FI")
+        cls.env.ref(
+            "agreement_legal.report_agreement_document"
+        ).update_field_translations(
+            "arch_db",
+            {"nl_NL": {"Parties": "Partijen"}, "fi_FI": {"Parties": "Osapuolet"}},
+        )
+        cls.country = cls.env.ref("base.be")
+        cls.country.with_context(lang="nl_NL").name = "België"
+        cls.country.with_context(lang="fi_FI").name = "Belgia"
+        cls.test_customer = cls.env["res.partner"].create(
+            {"name": "TestCustomer", "country_id": cls.country.id, "lang": "fi_FI"}
+        )
         cls.test_agreement = cls.env["agreement"].create(
             {
                 "name": "TestAgreement",
@@ -47,3 +60,38 @@ class TestAgreementReport(TransactionCase):
             self._print_headings(self.test_agreement),
             ["Parties", "Agreement", "Signatures"],
         )
+
+    def test_language_whoever_prints(self):
+        self.test_agreement.lang = "nl_NL"
+        for user_lang in ["en_US", "nl_NL", "fi_FI"]:
+            agreement = self.test_agreement.with_context(lang=user_lang)
+            self.assertEqual(
+                self._print_headings(agreement),
+                ["Partijen", "Agreement", "Signatures"],
+            )
+            page = self._print_pages(agreement)[0]
+            self.assertIn("België", page.text_content())
+
+    def test_language_of_each_agreement(self):
+        self.test_agreement.lang = "nl_NL"
+        other_agreement = self.test_agreement.copy({"lang": "fi_FI"})
+        self.assertEqual(
+            self._print_headings(self.test_agreement + other_agreement),
+            [
+                "Partijen",
+                "Agreement",
+                "Signatures",
+                "Osapuolet",
+                "Agreement",
+                "Signatures",
+            ],
+        )
+
+    def test_no_language(self):
+        self.assertFalse(self.test_agreement.lang)
+        for user_lang, heading in [("en_US", "Parties"), ("fi_FI", "Osapuolet")]:
+            agreement = self.test_agreement.with_context(lang=user_lang)
+            self.assertEqual(
+                self._print_headings(agreement),
+                [heading, "Agreement", "Signatures"],
+            )

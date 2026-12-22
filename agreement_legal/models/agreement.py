@@ -263,6 +263,22 @@ class Agreement(models.Model):
         "agreement", string="Template", domain=[("is_template", "=", True)]
     )
     readonly = fields.Boolean(related="stage_id.readonly")
+
+    # With several languages installed, any default would be wrong for some agreement
+    @api.model
+    def _get_default_lang(self):
+        languages = self.env["res.lang"].get_installed()
+        return languages[0][0] if len(languages) == 1 else False
+
+    lang = fields.Selection(
+        selection=lambda self: self.env["res.lang"].get_installed(),
+        string="Language",
+        default=lambda self: self._get_default_lang(),
+        tracking=True,
+        help="Language in which the headings of the agreement are printed, and the "
+        "data that its placeholders bring. The text of the agreement is not "
+        "translated.",
+    )
     to_review_date = fields.Date(
         compute="_compute_to_review_date",
         store=True,
@@ -299,11 +315,15 @@ class Agreement(models.Model):
                     note=_("Your activity is going to end soon"),
                 )
 
+    # Language of the data brought by the placeholders, English without an agreement
+    def _get_placeholder_lang(self):
+        return self.lang or self.partner_id.lang or "en_US"
+
     # compute the dynamic content for jinja expression
     def _compute_dynamic_description(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             description = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.description, "agreement", [agreement.id]
             )[agreement.id]
@@ -312,7 +332,7 @@ class Agreement(models.Model):
     def _compute_dynamic_parties(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             parties = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.parties, "agreement", [agreement.id]
             )[agreement.id]
@@ -321,7 +341,7 @@ class Agreement(models.Model):
     def _compute_dynamic_special_terms(self):
         MailTemplates = self.env["mail.template"]
         for agreement in self:
-            lang = agreement.partner_id.lang or "en_US"
+            lang = agreement._get_placeholder_lang()
             special_terms = MailTemplates.with_context(lang=lang)._render_template(
                 agreement.special_terms, "agreement", [agreement.id]
             )[agreement.id]
