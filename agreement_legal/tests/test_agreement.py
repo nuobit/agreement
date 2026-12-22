@@ -1,11 +1,13 @@
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html)
 
+import json
 from datetime import timedelta
 
 from lxml import etree
 
 from odoo import fields
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import Form, TransactionCase
 
 
 class TestAgreement(TransactionCase):
@@ -115,6 +117,57 @@ class TestAgreement(TransactionCase):
         self.assertEqual(
             field[0].get("modifiers", ""), '{"readonly": [["readonly", "=", true]]}'
         )
+
+    def test_agreement_get_view_conditions(self):
+        res = self.env["agreement"].get_view(
+            view_id=self.ref("agreement_legal.partner_agreement_form_view"),
+            view_type="form",
+        )
+        doc = etree.XML(res["arch"])
+        start_date = doc.xpath("//field[@name='start_date']")
+        self.assertEqual(
+            json.loads(start_date[0].get("modifiers")),
+            {
+                "required": [["is_template", "=", False]],
+                "invisible": [["is_template", "=", True]],
+                "readonly": [["readonly", "=", True]],
+            },
+        )
+        assigned_user = doc.xpath("//field[@name='assigned_user_id']")
+        self.assertEqual(
+            json.loads(assigned_user[0].get("modifiers")),
+            {
+                "invisible": [["is_template", "=", True]],
+                "readonly": ["|", ["readonly", "=", True], ["is_template", "=", True]],
+            },
+        )
+        code = doc.xpath("//field[@name='code']")
+        self.assertEqual(
+            json.loads(code[0].get("modifiers")), {"readonly": True, "required": True}
+        )
+
+    def _new_agreement_form(self, **context):
+        agreement_form = Form(self.env["agreement"].with_context(**context))
+        agreement_form.name = "TestAgreement"
+        agreement_form.agreement_type_id = self.agreement_type
+        agreement_form.description = "Test"
+        return agreement_form
+
+    def test_form_requires_dates(self):
+        agreement_form = self._new_agreement_form()
+        with self.assertRaisesRegex(AssertionError, "start_date is a required field"):
+            agreement_form.save()
+        agreement_form.start_date = fields.Date.today()
+        with self.assertRaisesRegex(AssertionError, "end_date is a required field"):
+            agreement_form.save()
+        agreement_form.end_date = fields.Date.today() + timedelta(days=365)
+        self.assertTrue(agreement_form.save())
+
+    def test_form_template_without_dates(self):
+        agreement_form = self._new_agreement_form(default_is_template=True)
+        agreement = agreement_form.save()
+        self.assertTrue(agreement.is_template)
+        self.assertFalse(agreement.start_date)
 
     def test_action_create_new_version(self):
         self.test_agreement.create_new_version()

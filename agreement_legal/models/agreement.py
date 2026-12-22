@@ -1,13 +1,14 @@
 # Copyright (C) 2018 - TODAY, Pavlov Media
+# Copyright 2026 NuoBiT Solutions SL - Eric Antones <eantones@nuobit.com>
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
-import ast
 import json as simplejson
 from datetime import timedelta
 
 from lxml import etree
 
 from odoo import _, api, fields, models
+from odoo.osv import expression
 
 
 class Agreement(models.Model):
@@ -477,31 +478,12 @@ class Agreement(models.Model):
                     or node.attrib.get("name") in self._exclude_readonly_field()
                 ):
                     continue
-                attrs = ast.literal_eval(node.attrib.get("attrs", "{}"))
-                if attrs:
-                    if attrs.get("readonly"):
-                        attrs["readonly"] = ["|", ("readonly", "=", True)] + attrs[
-                            "readonly"
-                        ]
-                    else:
-                        attrs["readonly"] = [("readonly", "=", True)]
-                else:
-                    attrs["readonly"] = [("readonly", "=", True)]
-                node.set("attrs", simplejson.dumps(attrs))
-                modifiers = ast.literal_eval(
-                    node.attrib.get("modifiers", "{}")
-                    .replace("true", "True")
-                    .replace("false", "False")
-                )
-                readonly = modifiers.get("readonly")
-                invisible = modifiers.get("invisible")
-                required = modifiers.get("required")
-                if isinstance(readonly, bool) and readonly:
-                    attrs["readonly"] = readonly
-                if isinstance(invisible, bool) and invisible:
-                    attrs["invisible"] = invisible
-                if isinstance(required, bool) and required:
-                    attrs["required"] = required
-                node.set("modifiers", simplejson.dumps(attrs))
+                modifiers = simplejson.loads(node.attrib.get("modifiers", "{}"))
+                if modifiers.get("readonly") is not True:
+                    domains = [[("readonly", "=", True)]]
+                    if modifiers.get("readonly"):
+                        domains.append(modifiers["readonly"])
+                    modifiers["readonly"] = expression.OR(domains)
+                node.set("modifiers", simplejson.dumps(modifiers))
             res["arch"] = etree.tostring(doc)
         return res
